@@ -1,0 +1,137 @@
+import { NextRequest, NextResponse } from 'next/server';
+
+export const runtime = 'nodejs';
+
+export async function POST(req: NextRequest) {
+  try {
+    // Import dependencies dynamically to avoid import-time errors
+    const { sql } = await import('@/lib/db');
+    const { chunkText } = await import('@/lib/chunk');
+    const { embedMany } = await import('@/lib/rag');
+
+    let filename = 'upload.pdf';
+    let buf: Buffer | null = null;
+    let file: File | null = null;
+
+    // Try the usual FormData path first (works in some runtimes)
+    try {
+      const form = await req.formData();
+      file = form.get('file') as File | null;
+      if (file) {
+        filename = file.name || filename;
+        // Check for supported file types
+        const supportedTypes = [
+          'application/pdf',
+          'text/plain',
+          'text/markdown',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'application/rtf'
+        ];
+        if (file.type && !supportedTypes.includes(file.type)) {
+          return NextResponse.json({ error: 'Unsupported file type. Supported: PDF, TXT, MD, DOCX, RTF' }, { status: 400 });
+        }
+        if (file.size && file.size > 20 * 1024 * 1024) {
+          return NextResponse.json({ error: 'Max 20MB' }, { status: 400 });
+        }
+        buf = Buffer.from(await file.arrayBuffer());
+      }
+    } catch (e) {
+      // formData may throw in node runtime; we'll fallback to JSON below
+    }
+
+    // Fallback: accept JSON { filename, data } where data is base64-encoded file
+    if (!buf) {
+      try {
+        const json = await req.json();
+        if (json?.data) {
+          filename = json.filename || filename;
+          buf = Buffer.from(json.data, 'base64');
+          if (buf.length > 20 * 1024 * 1024) {
+            return NextResponse.json({ error: 'Max 20MB' }, { status: 400 });
+          }
+        }
+      } catch (e) {
+        // ignore - will return error below
+      }
+    }
+
+    if (!buf) {
+      return NextResponse.json({ error: 'No file' }, { status: 400 });
+    }
+
+    // Parse document based on file type
+    let text = '';
+    let fileType = file?.type || 'application/pdf'; // fallback to PDF for JSON uploads
+    
+    // For JSON uploads, try to detect file type from filename
+    if (!file && filename) {
+      const ext = filename.split('.').pop()?.toLowerCase();
+      if (ext === 'txt') fileType = 'text/plain';
+      else if (ext === 'md') fileType = 'text/markdown';
+      else if (ext === 'docx') fileType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      else if (ext === 'rtf') fileType = 'application/rtf';
+      else fileType = 'application/pdf'; // default fallback
+    }
+    
+    // Helper: normalize text (strip odd glyphs, normalize spaces)
+    const normalize = (s: string) =>
+      s
+        .normalize('NFKC')
+        .replace(/[\u2000-\u206F\u2190-\u21FF\u2200-\u27BF\u2460-\u24FF\u25A0-\u25FF\u2600-\u26FF\u2700-\u27BF]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    if (fileType === 'application/pdf') {
+      const pdfParse = await import('pdf-parse');
+      const meta = await pdfParse.default(buf);
+      text = normalize(meta.text || '');
+    } else if (fileType === 'text/plain' || fileType === 'text/markdown') {
+      text = normalize(buf.toString('utf-8'));
+    } else if (fileType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+      const mammoth = await import('mammoth');
+      const result = await mammoth.extractRawText({ buffer: buf });
+      text = normalize(result.value || '');
+    } else if (fileType === 'application/rtf') {
+      // For RTF files, we'll extract plain text by removing RTF formatting
+      // This is a simple approach - for better RTF parsing, you'd need a more robust library
+      text = normalize(
+        buf.toString('utf-8')
+        .replace(/\\[a-z]+\d*\s?/g, '') // Remove RTF commands
+        .replace(/[{}]/g, '') // Remove braces
+      );
+    } else {
+      return NextResponse.json({ error: 'Unsupported file type' }, { status: 400 });
+    }
+
+    // Determine source type from file extension or MIME type
+    const getSourceType = (filename: string, fileType: string) => {
+      if (fileType === 'application/pdf') return 'pdf';
+      if (fileType === 'text/plain') return 'txt';
+      if (fileType === 'text/markdown') return 'md';
+      if (fileType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
+      if (fileType === 'application/rtf') return 'rtf';
+      
+      // Fallback to file extension
+      const ext = filename.split('.').pop()?.toLowerCase();
+      return ext || 'unknown';
+    };
+    
+    const sourceType = getSourceType(filename, fileType);
+    
+    const inserted = await sql`
+      INSERT INTO documents (title, source, bytes) VALUES (${filename}, ${sourceType}, ${buf.length})
+      RETURNING id
+    `;
+    const docId = inserted[0].id as string;
+
+    const chunks = chunkText(text);
+    const rows = chunks.map((content, i) => ({ document_id: docId, chunk_index: i, content }));
+    await embedMany(rows);
+
+    return NextResponse.json({ ok: true, documentId: docId, chunks: rows.length });
+  } catch (error: any) {
+    console.error('Upload error:', error);
+    return NextResponse.json({ error: 'Upload failed', details: error?.message || 'Unknown error' }, { status: 500 });
+  }
+}
+
