@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromSession, canUpload, createSession } from '@/lib/auth';
+import { getUserFromSession, canUpload, createSession, validateSessionFromToken } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 
@@ -13,6 +13,11 @@ export async function POST(req: NextRequest) {
 
     let user = getUserFromSession(sessionId);
     let restoredSessionId: string | null = null;
+    
+    // In production, try to validate session from token
+    if (!user && process.env.NODE_ENV === 'production') {
+      user = validateSessionFromToken(sessionId);
+    }
     
     // In development, if session not found, try to restore from client data
     if (!user && process.env.NODE_ENV === 'development') {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createSession, validateStaffCredentials } from '@/lib/auth';
+import { createSession, validateStaffCredentials, createSessionToken } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 
@@ -13,26 +13,52 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
       }
       
-      const { sessionId, user } = createSession('staff', username);
-      
-      return NextResponse.json({ 
-        success: true, 
-        sessionId, 
-        user,
-        message: 'Staff login successful' 
-      });
+      // In production, use session tokens; in development, use in-memory sessions
+      if (process.env.NODE_ENV === 'production') {
+        const sessionToken = createSessionToken('staff', username);
+        const user = { id: 'staff', role: 'staff' as const, name: username };
+        
+        return NextResponse.json({ 
+          success: true, 
+          sessionId: sessionToken, 
+          user,
+          message: 'Staff login successful' 
+        });
+      } else {
+        const { sessionId, user } = createSession('staff', username);
+        
+        return NextResponse.json({ 
+          success: true, 
+          sessionId, 
+          user,
+          message: 'Staff login successful' 
+        });
+      }
     }
 
     // Handle guest login (no credentials required)
     if (role === 'guest') {
-      const { sessionId, user } = createSession('guest');
-      
-      return NextResponse.json({ 
-        success: true, 
-        sessionId, 
-        user,
-        message: 'Guest access granted' 
-      });
+      // In production, use session tokens; in development, use in-memory sessions
+      if (process.env.NODE_ENV === 'production') {
+        const sessionToken = createSessionToken('guest');
+        const user = { id: 'guest', role: 'guest' as const, name: 'Guest User' };
+        
+        return NextResponse.json({ 
+          success: true, 
+          sessionId: sessionToken, 
+          user,
+          message: 'Guest access granted' 
+        });
+      } else {
+        const { sessionId, user } = createSession('guest');
+        
+        return NextResponse.json({ 
+          success: true, 
+          sessionId, 
+          user,
+          message: 'Guest access granted' 
+        });
+      }
     }
 
     return NextResponse.json({ error: 'Invalid role' }, { status: 400 });

@@ -10,6 +10,9 @@ export interface User {
 // Simple in-memory session store (in production, use proper session management)
 const sessions = new Map<string, User>();
 
+// In production, we'll use a simple JWT-like approach with localStorage
+// This is not cryptographically secure but sufficient for this use case
+
 // Generate a simple session ID
 function generateSessionId(): string {
   return Math.random().toString(36).substring(2) + Date.now().toString(36);
@@ -65,5 +68,39 @@ const STAFF_CREDENTIALS = {
 
 export function validateStaffCredentials(username: string, password: string): boolean {
   return username === STAFF_CREDENTIALS.username && password === STAFF_CREDENTIALS.password;
+}
+
+// Production-ready session validation (for serverless environments)
+export function validateSessionFromToken(sessionToken: string): User | null {
+  try {
+    // In production, decode the session token
+    // For now, we'll use a simple base64 approach
+    const decoded = JSON.parse(Buffer.from(sessionToken, 'base64').toString());
+    
+    // Validate the token structure and expiration
+    if (decoded.role && decoded.id && decoded.expires > Date.now()) {
+      return {
+        id: decoded.id,
+        role: decoded.role,
+        name: decoded.name
+      };
+    }
+  } catch (e) {
+    // Invalid token
+  }
+  
+  return null;
+}
+
+// Create a production-ready session token
+export function createSessionToken(role: UserRole, name?: string): string {
+  const sessionData = {
+    id: generateSessionId(),
+    role,
+    name: name || (role === 'staff' ? 'Staff Member' : 'Guest User'),
+    expires: Date.now() + (24 * 60 * 60 * 1000) // 24 hours
+  };
+  
+  return Buffer.from(JSON.stringify(sessionData)).toString('base64');
 }
 
