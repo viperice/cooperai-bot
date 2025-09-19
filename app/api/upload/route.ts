@@ -1,9 +1,44 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getUserFromSession, canUpload, createSession } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 
 export async function POST(req: NextRequest) {
   try {
+    // Check authentication and permissions
+    const sessionId = req.headers.get('x-session-id');
+    if (!sessionId) {
+      return NextResponse.json({ error: 'No session ID provided' }, { status: 401 });
+    }
+
+    let user = getUserFromSession(sessionId);
+    let restoredSessionId: string | null = null;
+    
+    // In development, if session not found, try to restore from client data
+    if (!user && process.env.NODE_ENV === 'development') {
+      try {
+        const form = await req.clone().formData();
+        const userDataStr = form.get('userData') as string;
+        if (userDataStr) {
+          const userData = JSON.parse(userDataStr);
+          const { sessionId: newSessionId, user: restoredUser } = createSession(userData.role, userData.name);
+          user = restoredUser;
+          restoredSessionId = newSessionId;
+          // Continue with the upload using the restored session
+        }
+      } catch (e) {
+        // If we can't parse the userData, continue with normal flow
+      }
+    }
+    
+    if (!user) {
+      return NextResponse.json({ error: 'Invalid session' }, { status: 401 });
+    }
+
+    if (!canUpload(user)) {
+      return NextResponse.json({ error: 'Upload permission denied. Staff access required.' }, { status: 403 });
+    }
+
     // Import dependencies dynamically to avoid import-time errors
     const { sql } = await import('@/lib/db');
     const { chunkText } = await import('@/lib/chunk');
@@ -128,7 +163,14 @@ export async function POST(req: NextRequest) {
     const rows = chunks.map((content, i) => ({ document_id: docId, chunk_index: i, content }));
     await embedMany(rows);
 
-    return NextResponse.json({ ok: true, documentId: docId, chunks: rows.length });
+    const response: any = { ok: true, documentId: docId, chunks: rows.length };
+    
+    // If we restored a session, include the new session ID
+    if (restoredSessionId) {
+      response.sessionId = restoredSessionId;
+    }
+    
+    return NextResponse.json(response);
   } catch (error: any) {
     console.error('Upload error:', error);
     return NextResponse.json({ error: 'Upload failed', details: error?.message || 'Unknown error' }, { status: 500 });

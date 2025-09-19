@@ -1,11 +1,22 @@
-import Link from 'next/link';
+'use client';
+
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
 export default function Home() {
+  const router = useRouter();
+
+  useEffect(() => {
+    // Redirect to login page
+    router.push('/login');
+  }, [router]);
+
   return (
-    <main className="max-w-5xl mx-auto p-6">
-      <h1 className="text-3xl font-bold">Cooper AI Assistant</h1>
-      <p className="mt-2 text-gray-600">Phase 1: Chat + PDF upload with RAG. Shopify coming in Phase 2.</p>
-      <Link href="/chat" className="inline-block mt-6 px-4 py-2 rounded-xl bg-black text-white">Open Chat</Link>
-    </main>
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="text-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+        <p className="text-gray-600">Redirecting to login...</p>
+      </div>
+    </div>
   );
 }

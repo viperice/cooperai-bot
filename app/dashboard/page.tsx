@@ -1,0 +1,174 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import FileDrop from '@/components/FileDrop';
+
+interface User {
+  id: string;
+  role: string;
+  name?: string;
+}
+
+export default function DashboardPage() {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const router = useRouter();
+
+  useEffect(() => {
+    // Check if user is logged in and is staff
+    const sessionId = localStorage.getItem('sessionId');
+    const storedUser = localStorage.getItem('user');
+
+    if (!sessionId || !storedUser) {
+      router.push('/login');
+      return;
+    }
+
+    const userData = JSON.parse(storedUser);
+    if (userData.role !== 'staff') {
+      router.push('/login');
+      return;
+    }
+
+    // In development, verify and potentially restore session
+    if (process.env.NODE_ENV === 'development') {
+      fetch('/api/auth/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId, userData })
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) {
+          if (data.sessionId && data.sessionId !== sessionId) {
+            // Session was restored with new ID
+            localStorage.setItem('sessionId', data.sessionId);
+          }
+          setUser(data.user);
+        } else {
+          router.push('/login');
+        }
+        setLoading(false);
+      })
+      .catch(() => {
+        // If verification fails, still allow access in development
+        setUser(userData);
+        setLoading(false);
+      });
+    } else {
+      setUser(userData);
+      setLoading(false);
+    }
+  }, [router]);
+
+  const handleLogout = () => {
+    localStorage.removeItem('sessionId');
+    localStorage.removeItem('user');
+    router.push('/login');
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="bg-white shadow-sm border-b">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16">
+            <div className="flex items-center">
+              <h1 className="text-2xl font-bold text-gray-900">Cooper Cricket AI</h1>
+              <span className="ml-3 px-2 py-1 bg-green-100 text-green-800 text-xs font-medium rounded-full">
+                Staff Dashboard
+              </span>
+            </div>
+            <div className="flex items-center space-x-4">
+              <span className="text-sm text-gray-600">
+                Welcome, {user?.name || 'Staff Member'}
+              </span>
+              <button
+                onClick={handleLogout}
+                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                Logout
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {/* Upload Section */}
+          <div className="bg-white rounded-lg shadow-sm border p-6">
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">
+              📄 Upload Documents
+            </h2>
+            <p className="text-gray-600 mb-6">
+              Upload Cooper Cricket documents to train the AI. Supported formats: PDF, TXT, MD, DOCX, RTF
+            </p>
+            <FileDrop />
+          </div>
+
+          {/* Quick Actions */}
+          <div className="bg-white rounded-lg shadow-sm border p-6">
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">
+              🚀 Quick Actions
+            </h2>
+            <div className="space-y-4">
+              <button
+                onClick={() => router.push('/chat')}
+                className="w-full p-4 text-left bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+              >
+                <div className="flex items-center">
+                  <div className="text-2xl mr-3">💬</div>
+                  <div>
+                    <div className="font-medium text-blue-900">Test Chat Interface</div>
+                    <div className="text-sm text-blue-700">Try the AI with uploaded documents</div>
+                  </div>
+                </div>
+              </button>
+              
+              <button
+                onClick={() => window.open('/api/health', '_blank')}
+                className="w-full p-4 text-left bg-green-50 hover:bg-green-100 rounded-lg transition-colors"
+              >
+                <div className="flex items-center">
+                  <div className="text-2xl mr-3">🔧</div>
+                  <div>
+                    <div className="font-medium text-green-900">System Health</div>
+                    <div className="text-sm text-green-700">Check API status and database</div>
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Instructions */}
+        <div className="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-6">
+          <h3 className="text-lg font-semibold text-blue-900 mb-3">
+            📋 Staff Instructions
+          </h3>
+          <div className="text-blue-800 space-y-2">
+            <p>• Upload Cooper Cricket product specifications, FAQs, and documentation</p>
+            <p>• The AI will learn from these documents to help customers</p>
+            <p>• Test the chat interface to ensure documents are properly indexed</p>
+            <p>• Guests can only chat - they cannot upload documents</p>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
