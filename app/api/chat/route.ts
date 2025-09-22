@@ -35,10 +35,12 @@ export async function POST(req: NextRequest) {
     }
 
     // Store user message
-    await sql`
-      INSERT INTO messages (conversation_id, role, content)
-      VALUES (${convId}, 'user', ${userMsg})
-    `;
+    if (convId) {
+      await sql`
+        INSERT INTO messages (conversation_id, role, content)
+        VALUES (${convId}, 'user', ${userMsg})
+      `;
+    }
 
     let context = '';
     try {
@@ -75,10 +77,12 @@ export async function POST(req: NextRequest) {
     const assistantResponse = resp.choices[0].message?.content ?? '(no content)';
 
     // Store assistant message
-    await sql`
-      INSERT INTO messages (conversation_id, role, content)
-      VALUES (${convId}, 'assistant', ${assistantResponse})
-    `;
+    if (convId) {
+      await sql`
+        INSERT INTO messages (conversation_id, role, content)
+        VALUES (${convId}, 'assistant', ${assistantResponse})
+      `;
+    }
 
     return NextResponse.json({ 
       content: assistantResponse,
