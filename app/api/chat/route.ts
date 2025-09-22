@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { openai } from '@/lib/openai';
 import { searchHybrid } from '@/lib/rag';
+import { sql } from '@/lib/db';
 
 const SYSTEM = `
 You are Cooper, a knowledgeable assistant for Cooper Cricket.
@@ -15,10 +16,29 @@ export const runtime = 'nodejs';
 
 export async function POST(req: NextRequest) {
   try {
-    const { messages } = (await req.json()) as {
+    const { messages, conversationId, userType = 'guest' } = (await req.json()) as {
       messages: { role: 'user'|'assistant'|'system'; content: string }[];
+      conversationId?: string;
+      userType?: string;
     };
     const userMsg = messages?.at(-1)?.content ?? '';
+
+    // Create or get conversation
+    let convId = conversationId;
+    if (!convId) {
+      const newConv = await sql`
+        INSERT INTO conversations (title, user_type, session_id)
+        VALUES (${userMsg.substring(0, 100)}, ${userType}, ${req.headers.get('x-session-id') || 'unknown'})
+        RETURNING id
+      `;
+      convId = newConv[0].id;
+    }
+
+    // Store user message
+    await sql`
+      INSERT INTO messages (conversation_id, role, content)
+      VALUES (${convId}, 'user', ${userMsg})
+    `;
 
     let context = '';
     try {
@@ -52,7 +72,18 @@ export async function POST(req: NextRequest) {
       ],
     });
 
-    return NextResponse.json({ content: resp.choices[0].message?.content ?? '(no content)' });
+    const assistantResponse = resp.choices[0].message?.content ?? '(no content)';
+
+    // Store assistant message
+    await sql`
+      INSERT INTO messages (conversation_id, role, content)
+      VALUES (${convId}, 'assistant', ${assistantResponse})
+    `;
+
+    return NextResponse.json({ 
+      content: assistantResponse,
+      conversationId: convId 
+    });
   } catch (e:any) {
     console.error('CHAT ERROR:', e);
     return NextResponse.json(

@@ -140,6 +140,19 @@ export default function DashboardPage() {
               </button>
               
               <button
+                onClick={() => router.push('/chat-review')}
+                className="w-full p-4 text-left bg-purple-50 hover:bg-purple-100 rounded-lg transition-colors"
+              >
+                <div className="flex items-center">
+                  <div className="text-2xl mr-3">📝</div>
+                  <div>
+                    <div className="font-medium text-purple-900">Chat Review & Feedback</div>
+                    <div className="text-sm text-purple-700">Review conversations and tag feedback</div>
+                  </div>
+                </div>
+              </button>
+              
+              <button
                 onClick={() => window.open('/api/health', '_blank')}
                 className="w-full p-4 text-left bg-green-50 hover:bg-green-100 rounded-lg transition-colors"
               >
