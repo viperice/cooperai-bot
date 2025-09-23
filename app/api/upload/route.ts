@@ -186,6 +186,7 @@ export async function POST(req: NextRequest) {
     const tagsValue = tagsArray || null;
     const authorValue = author || null;
     const versionValue = version || null;
+    const uploadedByValue = user.name || 'Unknown';
     
     const inserted = await sql`
       INSERT INTO documents (
@@ -193,7 +194,7 @@ export async function POST(req: NextRequest) {
         author, expiry_date, version, access_level
       ) 
       VALUES (
-        ${filename}, ${sourceType}, ${buf.length}, ${user.name}, 
+        ${filename}, ${sourceType}, ${buf.length}, ${uploadedByValue}, 
         ${categoryValue}, ${descriptionValue}, ${tagsValue},
         ${authorValue}, ${expiryDateParsed}, ${versionValue}, ${accessLevel}
       )
