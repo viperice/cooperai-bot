@@ -180,6 +180,13 @@ export async function POST(req: NextRequest) {
     // Parse expiry date
     const expiryDateParsed = expiryDate ? new Date(expiryDate) : null;
     
+    // Ensure all values are properly typed
+    const categoryValue = category || null;
+    const descriptionValue = description || null;
+    const tagsValue = tagsArray || null;
+    const authorValue = author || null;
+    const versionValue = version || null;
+    
     const inserted = await sql`
       INSERT INTO documents (
         title, source, bytes, uploaded_by, category, description, tags, 
@@ -187,8 +194,8 @@ export async function POST(req: NextRequest) {
       ) 
       VALUES (
         ${filename}, ${sourceType}, ${buf.length}, ${user.name}, 
-        ${category || null}, ${description || null}, ${tagsArray || null},
-        ${author || null}, ${expiryDateParsed}, ${version || null}, ${accessLevel}
+        ${categoryValue}, ${descriptionValue}, ${tagsValue},
+        ${authorValue}, ${expiryDateParsed}, ${versionValue}, ${accessLevel}
       )
       RETURNING id
     `;
