@@ -187,7 +187,7 @@ export async function POST(req: NextRequest) {
       ) 
       VALUES (
         ${filename}, ${sourceType}, ${buf.length}, ${user.name}, 
-        ${category || null}, ${description || null}, ${tagsArray},
+        ${category || null}, ${description || null}, ${tagsArray || null},
         ${author || null}, ${expiryDateParsed}, ${version || null}, ${accessLevel}
       )
       RETURNING id
