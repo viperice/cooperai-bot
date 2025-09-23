@@ -108,9 +108,9 @@ export default function DashboardPage() {
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
           {/* Upload Section */}
-          <div className="bg-white rounded-lg shadow-sm border p-6">
+          <div className="bg-white rounded-lg shadow-sm border p-6 lg:col-span-3">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">
               📄 Upload Documents
             </h2>
@@ -121,7 +121,7 @@ export default function DashboardPage() {
           </div>
 
           {/* Quick Actions */}
-          <div className="bg-white rounded-lg shadow-sm border p-6">
+          <div className="bg-white rounded-lg shadow-sm border p-6 lg:col-span-2">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">
               🚀 Quick Actions
             </h2>
@@ -135,6 +135,19 @@ export default function DashboardPage() {
                   <div>
                     <div className="font-medium text-blue-900">Test Chat Interface</div>
                     <div className="text-sm text-blue-700">Try the AI with uploaded documents</div>
+                  </div>
+                </div>
+              </button>
+              
+              <button
+                onClick={() => router.push('/documents')}
+                className="w-full p-4 text-left bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors"
+              >
+                <div className="flex items-center">
+                  <div className="text-2xl mr-3">📚</div>
+                  <div>
+                    <div className="font-medium text-orange-900">Document Management</div>
+                    <div className="text-sm text-orange-700">View, edit, and organize uploaded documents</div>
                   </div>
                 </div>
               </button>

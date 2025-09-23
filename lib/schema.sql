@@ -9,7 +9,18 @@ CREATE TABLE IF NOT EXISTS documents (
   source TEXT,
   path TEXT,
   bytes INT,
-  created_at TIMESTAMPTZ DEFAULT now()
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now(),
+  uploaded_by TEXT,
+  category TEXT,
+  tags TEXT[],
+  description TEXT,
+  is_active BOOLEAN DEFAULT TRUE,
+  author TEXT,
+  expiry_date DATE,
+  version TEXT,
+  access_level TEXT DEFAULT 'staff' CHECK (access_level IN ('staff', 'public')),
+  file_hash TEXT
 );
 
 CREATE TABLE IF NOT EXISTS doc_chunks (
@@ -56,3 +67,24 @@ ALTER TABLE conversations ADD COLUMN IF NOT EXISTS is_reviewed BOOLEAN DEFAULT F
 -- Add message metadata for review
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_flagged BOOLEAN DEFAULT FALSE;
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS review_status TEXT DEFAULT 'pending' CHECK (review_status IN ('pending','reviewed','approved','needs_attention'));
+
+-- Document categories table
+CREATE TABLE IF NOT EXISTS document_categories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT UNIQUE NOT NULL,
+  description TEXT,
+  color TEXT DEFAULT '#3B82F6',
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- Insert default categories
+INSERT INTO document_categories (name, description, color) VALUES 
+  ('Product Specs', 'Cricket bat specifications, models, and technical details', '#10B981'),
+  ('Repairs', 'Repair guides, procedures, and maintenance instructions', '#F59E0B'),
+  ('Policies', 'Company policies, procedures, and guidelines', '#8B5CF6'),
+  ('Training Manuals', 'Staff training materials and procedures', '#3B82F6'),
+  ('Sponsorships', 'Sponsorship agreements, contracts, and partnerships', '#EC4899'),
+  ('Shopify FAQs', 'E-commerce, shop-related questions, and customer service', '#EF4444'),
+  ('Marketing', 'Marketing materials, campaigns, and promotional content', '#8B5CF6'),
+  ('General', 'General documents and miscellaneous information', '#6B7280')
+ON CONFLICT (name) DO NOTHING;

@@ -54,9 +54,25 @@ export async function POST(req: NextRequest) {
     let file: File | null = null;
 
     // Try the usual FormData path first (works in some runtimes)
+    let category = '';
+    let description = '';
+    let tags = '';
+    let author = '';
+    let expiryDate = '';
+    let version = '';
+    let accessLevel = 'staff';
+    
     try {
       const form = await req.formData();
       file = form.get('file') as File | null;
+      category = form.get('category') as string || '';
+      description = form.get('description') as string || '';
+      tags = form.get('tags') as string || '';
+      author = form.get('author') as string || '';
+      expiryDate = form.get('expiryDate') as string || '';
+      version = form.get('version') as string || '';
+      accessLevel = form.get('accessLevel') as string || 'staff';
+      
       if (file) {
         filename = file.name || filename;
         // Check for supported file types
@@ -158,8 +174,22 @@ export async function POST(req: NextRequest) {
     
     const sourceType = getSourceType(filename, fileType);
     
+    // Parse tags from comma-separated string
+    const tagsArray = tags ? tags.split(',').map(tag => tag.trim()).filter(tag => tag) : null;
+    
+    // Parse expiry date
+    const expiryDateParsed = expiryDate ? new Date(expiryDate) : null;
+    
     const inserted = await sql`
-      INSERT INTO documents (title, source, bytes) VALUES (${filename}, ${sourceType}, ${buf.length})
+      INSERT INTO documents (
+        title, source, bytes, uploaded_by, category, description, tags, 
+        author, expiry_date, version, access_level
+      ) 
+      VALUES (
+        ${filename}, ${sourceType}, ${buf.length}, ${user.name}, 
+        ${category || null}, ${description || null}, ${tagsArray},
+        ${author || null}, ${expiryDateParsed}, ${version || null}, ${accessLevel}
+      )
       RETURNING id
     `;
     const docId = inserted[0].id as string;
