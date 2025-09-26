@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createSession, validateStaffCredentials, createSessionToken } from '@/lib/auth';
+import { createSession, validateStaffCredentials, validateUserCredentials, createSessionToken, UserRole } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 
@@ -7,31 +7,63 @@ export async function POST(req: NextRequest) {
   try {
     const { username, password, role } = await req.json();
 
-    // Handle staff login
-    if (role === 'staff') {
-      if (!validateStaffCredentials(username, password)) {
+    // Handle authenticated user login (admin/trainer)
+    if (role === 'admin' || role === 'trainer') {
+      const validation = validateUserCredentials(username, password);
+      if (!validation.valid || validation.role !== role) {
         return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
       }
       
       // In production, use session tokens; in development, use in-memory sessions
       if (process.env.NODE_ENV === 'production') {
-        const sessionToken = createSessionToken('staff', username);
-        const user = { id: 'staff', role: 'staff' as const, name: username };
+        const sessionToken = createSessionToken(role, username);
+        const user = { id: role, role: role as UserRole, name: username };
         
         return NextResponse.json({ 
           success: true, 
           sessionId: sessionToken, 
           user,
-          message: 'Staff login successful' 
+          message: `${role.charAt(0).toUpperCase() + role.slice(1)} login successful` 
         });
       } else {
-        const { sessionId, user } = createSession('staff', username);
+        const { sessionId, user } = createSession(role, username);
         
         return NextResponse.json({ 
           success: true, 
           sessionId, 
           user,
-          message: 'Staff login successful' 
+          message: `${role.charAt(0).toUpperCase() + role.slice(1)} login successful` 
+        });
+      }
+    }
+
+    // Handle legacy staff login (backward compatibility)
+    if (role === 'staff') {
+      if (!validateStaffCredentials(username, password)) {
+        return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+      }
+      
+      // Map legacy staff to admin for backward compatibility
+      const mappedRole = 'admin' as UserRole;
+      
+      if (process.env.NODE_ENV === 'production') {
+        const sessionToken = createSessionToken(mappedRole, username);
+        const user = { id: mappedRole, role: mappedRole, name: username };
+        
+        return NextResponse.json({ 
+          success: true, 
+          sessionId: sessionToken, 
+          user,
+          message: 'Staff login successful (mapped to admin)' 
+        });
+      } else {
+        const { sessionId, user } = createSession(mappedRole, username);
+        
+        return NextResponse.json({ 
+          success: true, 
+          sessionId, 
+          user,
+          message: 'Staff login successful (mapped to admin)' 
         });
       }
     }
@@ -41,7 +73,7 @@ export async function POST(req: NextRequest) {
       // In production, use session tokens; in development, use in-memory sessions
       if (process.env.NODE_ENV === 'production') {
         const sessionToken = createSessionToken('guest');
-        const user = { id: 'guest', role: 'guest' as const, name: 'Guest User' };
+        const user = { id: 'guest', role: 'guest' as UserRole, name: 'Guest User' };
         
         return NextResponse.json({ 
           success: true, 

@@ -26,7 +26,7 @@ export default function DashboardPage() {
     }
 
     const userData = JSON.parse(storedUser);
-    if (userData.role !== 'staff') {
+    if (userData.role !== 'admin' && userData.role !== 'trainer') {
       router.push('/login');
       return;
     }
@@ -87,11 +87,23 @@ export default function DashboardPage() {
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center">
               <h1 className="text-2xl font-bold text-gray-900">Cooper Cricket AI</h1>
-              <span className="ml-3 px-2 py-1 bg-green-100 text-green-800 text-xs font-medium rounded-full">
-                Staff Dashboard
+              <span className={`ml-3 px-2 py-1 text-xs font-medium rounded-full ${
+                user?.role === 'admin' 
+                  ? 'bg-green-100 text-green-800' 
+                  : 'bg-orange-100 text-orange-800'
+              }`}>
+                {user?.role === 'admin' ? 'Admin Dashboard' : 'Trainer Dashboard'}
               </span>
             </div>
             <div className="flex items-center space-x-4">
+              {user?.role === 'admin' && (
+                <button
+                  onClick={() => router.push('/analytics')}
+                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                  Analytics
+                </button>
+              )}
               <span className="text-sm text-gray-600">
                 Welcome, {user?.name || 'Staff Member'}
               </span>
@@ -109,16 +121,41 @@ export default function DashboardPage() {
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
-          {/* Upload Section */}
-          <div className="bg-white rounded-lg shadow-sm border p-6 lg:col-span-3">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">
-              📄 Upload Documents
-            </h2>
-            <p className="text-gray-600 mb-6">
-              Upload Cooper Cricket documents to train the AI. Supported formats: PDF, TXT, MD, DOCX, RTF
-            </p>
-            <FileDrop />
-          </div>
+          {/* Upload Section - Admin Only */}
+          {user?.role === 'admin' && (
+            <div className="bg-white rounded-lg shadow-sm border p-6 lg:col-span-3">
+              <h2 className="text-xl font-semibold text-gray-900 mb-4">
+                📄 Upload Documents
+              </h2>
+              <p className="text-gray-600 mb-6">
+                Upload Cooper Cricket documents to train the AI. Supported formats: PDF, TXT, MD, DOCX, RTF
+              </p>
+              <FileDrop />
+            </div>
+          )}
+          
+          {/* Trainer Info Section */}
+          {user?.role === 'trainer' && (
+            <div className="bg-white rounded-lg shadow-sm border p-6 lg:col-span-3">
+              <h2 className="text-xl font-semibold text-gray-900 mb-4">
+                👨‍🏫 Trainer Dashboard
+              </h2>
+              <p className="text-gray-600 mb-6">
+                As a trainer, you can review chat feedback and help improve the AI's responses. 
+                You don't have access to upload documents or view analytics.
+              </p>
+              <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                <h3 className="font-medium text-orange-900 mb-2">Your Permissions:</h3>
+                <ul className="text-sm text-orange-800 space-y-1">
+                  <li>✅ Review chat conversations and feedback</li>
+                  <li>✅ Tag messages for improvement</li>
+                  <li>✅ Access dashboard and chat interface</li>
+                  <li>❌ Upload or delete documents</li>
+                  <li>❌ View analytics and system metrics</li>
+                </ul>
+              </div>
+            </div>
+          )}
 
           {/* Quick Actions */}
           <div className="bg-white rounded-lg shadow-sm border p-6 lg:col-span-2">
@@ -139,18 +176,20 @@ export default function DashboardPage() {
                 </div>
               </button>
               
-              <button
-                onClick={() => router.push('/documents')}
-                className="w-full p-4 text-left bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors"
-              >
-                <div className="flex items-center">
-                  <div className="text-2xl mr-3">📚</div>
-                  <div>
-                    <div className="font-medium text-orange-900">Document Management</div>
-                    <div className="text-sm text-orange-700">View, edit, and organize uploaded documents</div>
+              {user?.role === 'admin' && (
+                <button
+                  onClick={() => router.push('/documents')}
+                  className="w-full p-4 text-left bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors"
+                >
+                  <div className="flex items-center">
+                    <div className="text-2xl mr-3">📚</div>
+                    <div>
+                      <div className="font-medium text-orange-900">Document Management</div>
+                      <div className="text-sm text-orange-700">View, edit, and organize uploaded documents</div>
+                    </div>
                   </div>
-                </div>
-              </button>
+                </button>
+              )}
               
               <button
                 onClick={() => router.push('/chat-review')}
@@ -165,18 +204,35 @@ export default function DashboardPage() {
                 </div>
               </button>
               
-              <button
-                onClick={() => window.open('/api/health', '_blank')}
-                className="w-full p-4 text-left bg-green-50 hover:bg-green-100 rounded-lg transition-colors"
-              >
-                <div className="flex items-center">
-                  <div className="text-2xl mr-3">🔧</div>
-                  <div>
-                    <div className="font-medium text-green-900">System Health</div>
-                    <div className="text-sm text-green-700">Check API status and database</div>
-                  </div>
-                </div>
-              </button>
+              {user?.role === 'admin' && (
+                <>
+                  <button
+                    onClick={() => router.push('/users')}
+                    className="w-full p-4 text-left bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors"
+                  >
+                    <div className="flex items-center">
+                      <div className="text-2xl mr-3">👥</div>
+                      <div>
+                        <div className="font-medium text-indigo-900">User Management</div>
+                        <div className="text-sm text-indigo-700">Manage admin and trainer accounts</div>
+                      </div>
+                    </div>
+                  </button>
+                  
+                  <button
+                    onClick={() => window.open('/api/health', '_blank')}
+                    className="w-full p-4 text-left bg-green-50 hover:bg-green-100 rounded-lg transition-colors"
+                  >
+                    <div className="flex items-center">
+                      <div className="text-2xl mr-3">🔧</div>
+                      <div>
+                        <div className="font-medium text-green-900">System Health</div>
+                        <div className="text-sm text-green-700">Check API status and database</div>
+                      </div>
+                    </div>
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -184,13 +240,25 @@ export default function DashboardPage() {
         {/* Instructions */}
         <div className="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-6">
           <h3 className="text-lg font-semibold text-blue-900 mb-3">
-            📋 Staff Instructions
+            📋 {user?.role === 'admin' ? 'Admin' : 'Trainer'} Instructions
           </h3>
           <div className="text-blue-800 space-y-2">
-            <p>• Upload Cooper Cricket product specifications, FAQs, and documentation</p>
-            <p>• The AI will learn from these documents to help customers</p>
-            <p>• Test the chat interface to ensure documents are properly indexed</p>
-            <p>• Guests can only chat - they cannot upload documents</p>
+            {user?.role === 'admin' ? (
+              <>
+                <p>• Upload Cooper Cricket product specifications, FAQs, and documentation</p>
+                <p>• The AI will learn from these documents to help customers</p>
+                <p>• Test the chat interface to ensure documents are properly indexed</p>
+                <p>• Monitor analytics to track system performance</p>
+                <p>• Guests can only chat - they cannot upload documents</p>
+              </>
+            ) : (
+              <>
+                <p>• Review chat conversations and provide feedback on AI responses</p>
+                <p>• Tag messages that need improvement or are inaccurate</p>
+                <p>• Help train the AI by marking helpful and unhelpful responses</p>
+                <p>• Focus on conversation quality and customer satisfaction</p>
+              </>
+            )}
           </div>
         </div>
       </main>

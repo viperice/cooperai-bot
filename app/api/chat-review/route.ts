@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireFeedbackReview, AuthenticatedRequest } from '@/lib/middleware';
 import { sql } from '@/lib/db';
 
 export const runtime = 'nodejs';
 
 // Get conversations for review
-export async function GET(req: NextRequest) {
+async function handleGetConversations(req: AuthenticatedRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const status = searchParams.get('status') || 'pending';
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest) {
 }
 
 // Update conversation review status
-export async function POST(req: NextRequest) {
+async function handleUpdateConversation(req: AuthenticatedRequest) {
   try {
     const { conversationId, action, feedback } = await req.json();
 
@@ -71,3 +72,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Failed to update review' }, { status: 500 });
   }
 }
+
+// Export the middleware-wrapped handlers
+export const GET = requireFeedbackReview(handleGetConversations);
+export const POST = requireFeedbackReview(handleUpdateConversation);

@@ -34,7 +34,8 @@ async function cleanDatabase() {
       'govbiz',
       'assembly',
       'iloveyoulord',
-      '437191377'
+      '437191377',
+      'meet the team'
     ];
     
     let deletedCount = 0;

@@ -64,6 +64,11 @@ ALTER TABLE conversations ADD COLUMN IF NOT EXISTS user_type TEXT DEFAULT 'guest
 ALTER TABLE conversations ADD COLUMN IF NOT EXISTS session_id TEXT;
 ALTER TABLE conversations ADD COLUMN IF NOT EXISTS is_reviewed BOOLEAN DEFAULT FALSE;
 
+-- Update user_type to support new roles
+ALTER TABLE conversations DROP CONSTRAINT IF EXISTS conversations_user_type_check;
+ALTER TABLE conversations ADD CONSTRAINT conversations_user_type_check 
+  CHECK (user_type IN ('guest', 'trainer', 'admin'));
+
 -- Add message metadata for review
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_flagged BOOLEAN DEFAULT FALSE;
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS review_status TEXT DEFAULT 'pending' CHECK (review_status IN ('pending','reviewed','approved','needs_attention'));
@@ -76,6 +81,29 @@ CREATE TABLE IF NOT EXISTS document_categories (
   color TEXT DEFAULT '#3B82F6',
   created_at TIMESTAMPTZ DEFAULT now()
 );
+
+-- User roles and permissions table (for future database-based auth)
+CREATE TABLE IF NOT EXISTS user_roles (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  username TEXT UNIQUE NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('admin', 'trainer', 'guest')),
+  name TEXT,
+  email TEXT,
+  password_hash TEXT, -- For future implementation
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- Insert default admin user (password: cooper2024)
+INSERT INTO user_roles (username, role, name, password_hash) VALUES 
+  ('admin', 'admin', 'Admin User', 'cooper2024') -- In production, use proper password hashing
+ON CONFLICT (username) DO NOTHING;
+
+-- Insert default trainer user (password: trainer2024)
+INSERT INTO user_roles (username, role, name, password_hash) VALUES 
+  ('trainer', 'trainer', 'Trainer User', 'trainer2024') -- In production, use proper password hashing
+ON CONFLICT (username) DO NOTHING;
 
 -- Insert default categories
 INSERT INTO document_categories (name, description, color) VALUES 

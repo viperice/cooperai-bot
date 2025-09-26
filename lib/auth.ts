@@ -1,10 +1,11 @@
-// Simple authentication system for guest/staff separation
-export type UserRole = 'guest' | 'staff';
+// Enhanced authentication system with role-based access control
+export type UserRole = 'guest' | 'trainer' | 'admin';
 
 export interface User {
   id: string;
   role: UserRole;
   name?: string;
+  email?: string;
 }
 
 // Simple in-memory session store (in production, use proper session management)
@@ -24,7 +25,7 @@ export function createSession(role: UserRole, name?: string): { sessionId: strin
   const user: User = {
     id: sessionId,
     role,
-    name: name || (role === 'staff' ? 'Staff Member' : 'Guest User')
+    name: name || getDefaultName(role)
   };
   
   sessions.set(sessionId, user);
@@ -50,24 +51,71 @@ export function getUserFromSession(sessionId: string): User | null {
   return null;
 }
 
-// Check if user has permission for upload
+// Helper function to get default name based on role
+function getDefaultName(role: UserRole): string {
+  switch (role) {
+    case 'admin': return 'Admin User';
+    case 'trainer': return 'Trainer';
+    case 'guest': return 'Guest User';
+    default: return 'User';
+  }
+}
+
+// Role-based permission checks
 export function canUpload(user: User | null): boolean {
-  return user?.role === 'staff';
+  return user?.role === 'admin';
 }
 
-// Check if user can access staff dashboard
+export function canDelete(user: User | null): boolean {
+  return user?.role === 'admin';
+}
+
+export function canAccessAnalytics(user: User | null): boolean {
+  return user?.role === 'admin';
+}
+
+export function canReviewFeedback(user: User | null): boolean {
+  return user?.role === 'admin' || user?.role === 'trainer';
+}
+
+export function canAccessDashboard(user: User | null): boolean {
+  return user?.role === 'admin' || user?.role === 'trainer';
+}
+
+export function canManageUsers(user: User | null): boolean {
+  return user?.role === 'admin';
+}
+
+// Legacy function for backward compatibility
 export function canAccessStaffDashboard(user: User | null): boolean {
-  return user?.role === 'staff';
+  return canAccessDashboard(user);
 }
 
-// Simple staff credentials (in production, use proper authentication)
-const STAFF_CREDENTIALS = {
-  username: 'staff',
-  password: 'cooper2024' // Change this in production!
+// User credentials (in production, use proper authentication with database)
+const USER_CREDENTIALS = {
+  admin: {
+    username: 'admin',
+    password: 'cooper2024'
+  },
+  trainer: {
+    username: 'trainer', 
+    password: 'trainer2024'
+  }
 };
 
+export function validateUserCredentials(username: string, password: string): { valid: boolean; role?: UserRole } {
+  if (username === USER_CREDENTIALS.admin.username && password === USER_CREDENTIALS.admin.password) {
+    return { valid: true, role: 'admin' };
+  }
+  if (username === USER_CREDENTIALS.trainer.username && password === USER_CREDENTIALS.trainer.password) {
+    return { valid: true, role: 'trainer' };
+  }
+  return { valid: false };
+}
+
+// Legacy function for backward compatibility
 export function validateStaffCredentials(username: string, password: string): boolean {
-  return username === STAFF_CREDENTIALS.username && password === STAFF_CREDENTIALS.password;
+  return validateUserCredentials(username, password).valid;
 }
 
 // Production-ready session validation (for serverless environments)
@@ -97,7 +145,7 @@ export function createSessionToken(role: UserRole, name?: string): string {
   const sessionData = {
     id: generateSessionId(),
     role,
-    name: name || (role === 'staff' ? 'Staff Member' : 'Guest User'),
+    name: name || getDefaultName(role),
     expires: Date.now() + (24 * 60 * 60 * 1000) // 24 hours
   };
   

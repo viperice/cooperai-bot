@@ -1,48 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromSession, canUpload, createSession, validateSessionFromToken } from '@/lib/auth';
+import { requireUpload, AuthenticatedRequest } from '@/lib/middleware';
 
 export const runtime = 'nodejs';
 
-export async function POST(req: NextRequest) {
+async function handleUpload(req: AuthenticatedRequest) {
   try {
-    // Check authentication and permissions
-    const sessionId = req.headers.get('x-session-id');
-    if (!sessionId) {
-      return NextResponse.json({ error: 'No session ID provided' }, { status: 401 });
-    }
-
-    let user = getUserFromSession(sessionId);
-    let restoredSessionId: string | null = null;
-    
-    // In production, try to validate session from token
-    if (!user && process.env.NODE_ENV === 'production') {
-      user = validateSessionFromToken(sessionId);
-    }
-    
-    // In development, if session not found, try to restore from client data
-    if (!user && process.env.NODE_ENV === 'development') {
-      try {
-        const form = await req.clone().formData();
-        const userDataStr = form.get('userData') as string;
-        if (userDataStr) {
-          const userData = JSON.parse(userDataStr);
-          const { sessionId: newSessionId, user: restoredUser } = createSession(userData.role, userData.name);
-          user = restoredUser;
-          restoredSessionId = newSessionId;
-          // Continue with the upload using the restored session
-        }
-      } catch (e) {
-        // If we can't parse the userData, continue with normal flow
-      }
-    }
-    
-    if (!user) {
-      return NextResponse.json({ error: 'Invalid session' }, { status: 401 });
-    }
-
-    if (!canUpload(user)) {
-      return NextResponse.json({ error: 'Upload permission denied. Staff access required.' }, { status: 403 });
-    }
+    const user = req.user!; // Guaranteed to exist due to middleware
 
     // Import dependencies dynamically to avoid import-time errors
     const { sql } = await import('@/lib/db');
@@ -219,4 +182,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Upload failed', details: error?.message || 'Unknown error' }, { status: 500 });
   }
 }
+
+// Export the middleware-wrapped handler
+export const POST = requireUpload(handleUpload);
 
