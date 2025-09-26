@@ -5,9 +5,11 @@ import { sql } from '@/lib/db';
 export const runtime = 'nodejs';
 
 // Update a user (admin only)
-async function handleUpdateUser(req: AuthenticatedRequest, { params }: { params: { id: string } }) {
+async function handleUpdateUser(req: AuthenticatedRequest) {
+  const url = new URL(req.url);
+  const pathParts = url.pathname.split('/');
+  const userId = pathParts[pathParts.length - 1];
   try {
-    const userId = params.id;
     const { username, role, name, email, is_active, password } = await req.json();
 
     if (!['admin', 'trainer', 'guest'].includes(role)) {
@@ -66,9 +68,11 @@ async function handleUpdateUser(req: AuthenticatedRequest, { params }: { params:
 }
 
 // Delete a user (admin only)
-async function handleDeleteUser(req: AuthenticatedRequest, { params }: { params: { id: string } }) {
+async function handleDeleteUser(req: AuthenticatedRequest) {
+  const url = new URL(req.url);
+  const pathParts = url.pathname.split('/');
+  const userId = pathParts[pathParts.length - 1];
   try {
-    const userId = params.id;
 
     // Prevent deleting the current admin user
     if (userId === req.user?.id) {

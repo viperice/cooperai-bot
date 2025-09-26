@@ -171,11 +171,6 @@ async function handleUpload(req: AuthenticatedRequest) {
 
     const response: any = { ok: true, documentId: docId, chunks: rows.length };
     
-    // If we restored a session, include the new session ID
-    if (restoredSessionId) {
-      response.sessionId = restoredSessionId;
-    }
-    
     return NextResponse.json(response);
   } catch (error: any) {
     console.error('Upload error:', error);
